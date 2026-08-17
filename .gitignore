@@ -1,0 +1,6 @@
+# Local build and device artifacts
+build/
+dist/*.amr
+*.so
+*.elf
+profiles/*.local.env
