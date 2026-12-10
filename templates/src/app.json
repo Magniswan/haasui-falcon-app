@@ -4,8 +4,7 @@
   },
   "options": {
     "style": {
-      "lessPaths": ["styles"],
-      "theme": "theme-dark"
+      "lessPaths": ["styles"]
     },
     "alias": {}
   }

@@ -1,4 +1,4 @@
-// 在 .vue / .ts 页面里调原生 jsapi 的标准三种形态（与 §9.9 的三种调用形态一致）
+// 三种调用示例；按实际 SDK 核对签名，并在页面卸载时解除订阅。
 import { MyModule } from 'myplugin';
 
 // 1) 同步：直接拿值，跑在 JS 线程，别在这里等 IO
@@ -14,8 +14,9 @@ MyModule.doWork('hello').then((result) => {
 const onChunk = (data: string) => {
   console.log('stream chunk', data);
 };
-MyModule.on('stream', onChunk);
+const token = MyModule.on('stream', onChunk);
 MyModule.doStream('hello-stream').then(() => {
   console.log('stream done');
-  // 完成后 off（具体 off 形式见 SDK 实现；通常是 MyModule.off('stream', onChunk)）
+}).finally(() => {
+  MyModule.off(token);
 });

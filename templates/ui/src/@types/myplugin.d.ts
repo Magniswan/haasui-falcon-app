@@ -10,10 +10,11 @@ declare class MyModuleClass {
   static doWork(input: string): Promise<{ success: boolean; output: string }>;
   static doStream(input: string): Promise<boolean>;
 
-  // event subscription（factory 末尾 InitTpl 自动装上的 subscribe/unsubscribe）
-  static on(event: 'stream', callback: (data: string) => void): void;
-  static off?(event: 'stream', callback: (data: string) => void): void;
+  // Event API of the bundled SDK. Verify signatures when replacing the SDK.
+  static on(event: 'stream', callback: (data: string) => void): number;
+  static off(token: number): void;
+  static off(event: 'stream', callback?: (data: string) => void): void;
 }
 
-export const MyModule: MyModuleClass;
+export const MyModule: typeof MyModuleClass;
 export {};

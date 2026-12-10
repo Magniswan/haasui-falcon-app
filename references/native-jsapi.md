@@ -1,137 +1,54 @@
-# 有道词典笔 Native JSAPI
+# Native JSAPI 与 ABI
 
-不同词典笔可能是 MIPS32、ARMv7 或 AArch64，并可能使用 glibc/uClibc。以下是通用宿主契约，不代表二进制跨机型兼容。
+## 添加 native 前
 
-## 构建前提
+高层系统 API 足够时优先使用；自定义 native 会引入工具链、libc 和生命周期成本。确认目标 ELF machine/class、endianness、libc、loader、GLIBC/GLIBCXX、SDK 与依赖版本，不能直接打包开发机或另一台设备的 `.so`。
 
-从目标 profile 确认：
+纯 JS UI 不用复制 `templates/jsapi/`。需要时复制骨架，按目标 SDK 核对头和实现；示例 SDK 不代表所有固件 ABI。
 
-- ELF machine/class/endianness；
-- libc 与动态加载器；
-- libstdc++/GLIBCXX 要求；
-- Falcon `iot-miniapp-sdk` 头和实现；
-- 所有第三方依赖的目标版本；
-- 对应 sysroot 和交叉工具链。
+## 模块契约
 
-不要把 `libs/` 中现成 `.so` 当通用库。先用 `file`/`readelf` 对照目标系统 ELF；架构一致也不代表 libc/符号版本兼容。
-
-## 三名与入口
-
-保持：
+以下三名一致：
 
 ```text
-libjsapi_<plugin>.so
-registerCModuleLoader("<plugin>", &<plugin>_module_load)
-import { Module } from "<plugin>"
+libs/libjsapi_myplugin.so
+registerCModuleLoader("myplugin", ...)
+import { MyModule } from 'myplugin'
 ```
 
-模块入口：
+导出入口为 `extern "C" JQUICK_EXPORT void custom_init_jsapis()`。初始化时注册 loader，module_init 设置全部静态导出，再完成 export；完整骨架在 `templates/jsapi/src/JSAPI.cpp`。
 
-```cpp
-#include <jsmodules/JSCModuleExtension.h>
-#include <jquick_config.h>
-#include "MyModule/JSMyModule.hpp"
+同步 `SetProtoMethod` 使用 `JQFunctionInfo`，只做短操作；`SetProtoMethodPromise` 使用 `JQAsyncInfo`，参数可能已转 Bson，阻塞 I/O 放异步 handler。`JQPublishObject` 经 SDK publish marshal 事件，不能工作线程直接访问 JSContext。
 
-using namespace JQUTIL_NS;
-static std::vector<std::string> exportList = { "MyModule" };
+对输入验证长度、枚举、范围、路径边界、URL scheme 和控制字符；C++ 异常变为稳定 JS error/postError。JS 回调对象与 native worker 的所有权明确，析构不能留下捕获裸 this 的后台任务。
 
-static int module_init(JSContext *ctx, JSModuleDef *module) {
-    auto env = JQModuleEnv::CreateModule(ctx, module, "myplugin");
-    env->setModuleExport("MyModule", createMyModule(env.get()));
-    env->setModuleExportDone(JS_UNDEFINED, exportList);
-    return 0;
-}
+## 工具链与链接
 
-DEF_MODULE_LOAD_FUNC_EXPORT(myplugin, module_init, exportList)
+显式设置 `CROSS_C_COMPILER/CROSS_CXX_COMPILER` 或 `CROSS_TOOLCHAIN_PREFIX`，使用目标 sysroot。`templates/jsapi/CMakeLists.txt` 支持该选择；只添加实际需要的 curl/sqlite/GStreamer，库全部来自目标 SDK。
 
-extern "C" JQUICK_EXPORT void custom_init_jsapis() {
-    registerCModuleLoader("myplugin", &myplugin_module_load);
-}
-```
-
-## 同步、Promise 与事件
-
-| 模式 | 注册 | Handler | 约束 |
-|---|---|---|---|
-| 同步 | `SetProtoMethod` | `JQFunctionInfo&` | 只做短操作，不阻塞 JS 线程 |
-| Promise | `SetProtoMethodPromise` | `JQAsyncInfo&` | 阻塞 I/O/进程控制放这里；成功 post，失败 postError |
-| 事件 | `JQPublishObject` + `InitTpl` | `publish(topic,bson)` | 保存/释放订阅，跨线程发布由 SDK marshal |
-
-同步参数是 JSValue 包装，使用 `JQString/JQNumber/JQObject`；Promise 参数已序列化为 Bson，使用 `string_value/int_value/object_items`。不要混用两套解析 API。
-
-所有 handler 用 `try/catch` 把 C++ 异常转换成 `ThrowInternalError` 或 `postError`。对 JS 输入做长度、范围、枚举、路径/URL 控制字符校验；不要拼 shell 命令处理不可信参数。
-
-## CMake 骨架
-
-只保留项目真正需要的依赖：
-
-```cmake
-cmake_minimum_required(VERSION 3.10)
-
-if(DEFINED ENV{CROSS_C_COMPILER} AND DEFINED ENV{CROSS_CXX_COMPILER})
-  set(CMAKE_C_COMPILER "$ENV{CROSS_C_COMPILER}")
-  set(CMAKE_CXX_COMPILER "$ENV{CROSS_CXX_COMPILER}")
-elseif(DEFINED ENV{CROSS_TOOLCHAIN_PREFIX})
-  set(CMAKE_C_COMPILER "$ENV{CROSS_TOOLCHAIN_PREFIX}gcc")
-  set(CMAKE_CXX_COMPILER "$ENV{CROSS_TOOLCHAIN_PREFIX}g++")
-else()
-  message(FATAL_ERROR "Set the compiler from the target device profile")
-endif()
-
-project(jsapi_myplugin C CXX)
-set(CMAKE_CXX_STANDARD 17)
-set(SDK "${CMAKE_SOURCE_DIR}/iot-miniapp-sdk")
-
-file(GLOB_RECURSE SDK_SOURCES "${SDK}/src/*.cpp")
-add_library(iot_sdk STATIC ${SDK_SOURCES})
-target_include_directories(iot_sdk PUBLIC "${SDK}/include")
-set_target_properties(iot_sdk PROPERTIES POSITION_INDEPENDENT_CODE ON)
-
-file(GLOB_RECURSE SOURCES "${CMAKE_SOURCE_DIR}/src/*.cpp")
-add_library(jsapi_myplugin SHARED ${SOURCES})
-target_link_libraries(jsapi_myplugin PRIVATE
-  iot_sdk pthread -Wl,-unresolved-symbols=ignore-all)
-set_target_properties(jsapi_myplugin PROPERTIES OUTPUT_NAME "jsapi_myplugin" PREFIX "lib")
-```
-
-仅在业务使用时添加 curl/sqlite/GStreamer 等库，并使用目标 sysroot/设备匹配版本。不要让基础模板强制依赖无关库。
-
-## 产物组织
-
-同一份 AArch64 二进制已在所有目标真机验证通过时，优先构建一个只含一份 native 库的通用 AMR：
-
-```text
-libs/
-  libjsapi_<plugin>.so
-```
-
-当多个 profile 已在真机验证可从 `libs/` 根目录加载同一份 `.so` 时，不要仅因 profile 名不同而把相同文件重复放进：
-
-```text
-libs/<profile-a>/
-libs/<profile-b>/
-```
-
-这个结论只证明两种 profile 接受根目录打包布局，不自动证明任意 AArch64 二进制、libc、符号版本或第三方依赖都兼容。先完成 ELF 与依赖检查，并在每个目标设备上验证同一二进制；若二进制不同，或某个目标固件拒绝根目录布局，再为该 profile 单独构建和打包。
-
-使用项目锁定的 Node 和 `aiot-vue-cli` 生成 AMR。已验证的 `aiot-vue-cli@1.0.32` 会原样复制 `libs/`，并在每次构建前删除后重建 `.falcon_`，不会遗留旧的 profile 目录。AMR 虽是 ZIP 容器，但不要用 PowerShell `Compress-Archive` 代替项目打包器；这种替代包已出现 PMS 安装报 `file not exist`。
-
-检查产物：
+Falcon 宿主提供的未定义符号和缺少的第三方依赖不是同一回事。即使链接器允许未解析符号，仍需审计 `nm -D`、DT_NEEDED 并在设备加载验证；不能把链接成功当完成。
 
 ```sh
-file libjsapi_<plugin>.so
-readelf -h libjsapi_<plugin>.so
-readelf -d libjsapi_<plugin>.so
-nm -D libjsapi_<plugin>.so | grep custom_init_jsapis
+file libjsapi_myplugin.so
+readelf -h libjsapi_myplugin.so
+readelf -l libjsapi_myplugin.so
+readelf -d libjsapi_myplugin.so
+readelf --version-info libjsapi_myplugin.so
+nm -D libjsapi_myplugin.so
 ```
 
-打包与真机验收同时确认：
+每个依赖 ELF 也检查；主库架构正确不排除依赖混入宿主文件。GLIBC_2.xx 要求不能高于目标固件，CVI/glibc 和 RV1106/uClibc 使用不同构建目录与依赖缓存。
 
-1. 解包 AMR，确认全包只有一份 `.so`，路径为 `libs/libjsapi_<plugin>.so`。
-2. 确认 AMR manifest 中的库键仍是 `libs/libjsapi_<plugin>.so`。
-3. 在每个目标 profile 上安装，要求 `miniapp_cli install` 返回 `ret: 0`。
-4. 检查安装 slot 的 manifest，确认它保留根目录源路径。
-5. 检查日志出现 `dynamic_load_jsapi .../libs/libjsapi_<plugin>_<id>.so`，并确认模块实际可调用。设备安装后可能把库展平并重命名；仅看到这个安装路径，不能反推源 AMR 使用了哪种目录布局。
-6. 在每种目标真机上冷启动，覆盖模块加载、每个导出、错误入参、并发 start/stop、应用卸载和再次启动。
+## 固件私有 ABI
 
-若项目构建环境有多套 Node，必须使用项目锁定版本；以项目的 `package.json`、lockfile、构建脚本和已知成功构建日志为准。不要因为本机默认 Node 能运行普通 JavaScript，就推断它能运行旧版 `aiot-vue-cli`。
+优先公开接口。确需动态解析固件入口时匹配准确 mangled symbol、参数、对象布局和所有权；函数名类似不证明 ABI 一致。
+
+例如 rotate 回调增加 `SkBitmap&` 后，该对象可能位于固件调用栈，返回即析构，不能异步保留指针。若已验证 copy constructor/destructor，可在 ABI 匹配条件下持有副本；缺符号、对象大小未知或新 ABI 未验证时明确拒绝激活，不能 memcpy 一个猜测长度。
+
+进程内 presenter 与独立 receiver 不同：前者受 Falcon 已加载库约束，后者可携带隔离 runtime。私有 LD_LIBRARY_PATH 只用于子进程，不能污染 Falcon 全局环境。
+
+## 包布局与生命周期
+
+优先一份插件主库放 `libs/`；同 ABI/依赖且每种固件都验证可加载，才共用该二进制。只有打包器/固件需要时才用 profile 子目录；不要因 profile 名不同复制相同库。多个合法插件和依赖库可以共存，不能要求全 AMR 只有一个 `.so`。
+
+提供 start、幂等 stop、status、state/error/exit。start 与 stop 竞争有明确策略；进程使用 argv 数组，正常终止、超时强杀、wait/reap，预期 stop 不重连。校验最终 AMR 的库与构建输出哈希，再做每个导出、错误参数、重复 start/stop 和两次退出重进。

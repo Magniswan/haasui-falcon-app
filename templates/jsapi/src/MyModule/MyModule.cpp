@@ -23,7 +23,7 @@ void MyModule::doStream(const std::string &input,
                          const std::function<void(const std::string &chunk)> &onChunk,
                          const std::shared_ptr<std::atomic<bool>> &cancelled)
 {
-    // 真实例：libcurl 流式 SSE，每行 chunk 调 onChunk（见 reference Fetch 斑）
+    // 流式操作示例；实际 I/O 必须实现取消、超时和对象生命周期管理。
     for (int i = 0; i < 5 && !cancelled->load(); ++i) {
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         onChunk("chunk " + std::to_string(i) + " of \"" + input + "\"");

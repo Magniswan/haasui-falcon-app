@@ -1,126 +1,45 @@
-# 有道词典笔 Falcon 设备画像
+# 设备画像与有界探测
 
-先探测，再设计。不同有道词典笔可能使用不同 CPU、libc、屏幕方向、Falcon/输入法版本和媒体栈；型号名相近也不能推导 ABI 兼容。
+记录商业型号、产品代号/SKU、固件、Falcon/QuickJS、CPU/ELF、libc/loader、屏幕、触控、输入法和可用媒体栈。SKU 和 ADB product 字串仅是标签，不能直接推导硬件兼容性。
 
-不同项目可能为同一硬件使用不同 profile id；名称不是 ABI、屏幕映射或固件兼容性的证据。以当前仓库的 profile、工具链和真机证据为准。
+## 最小探测
 
-## 必填画像
-
-| 类别 | 记录项 |
-|---|---|
-| 身份 | 商业型号、设备代号、固件 build、系统版本 |
-| Runtime | Falcon/framework、Vue、QuickJS/API 版本、debugger 开关 |
-| ABI | `uname -m`、32/64 位、ELF machine、endianness、glibc/uClibc、C++ runtime |
-| 屏幕 | 物理宽高、UI direction、offset、应用 design width/height、触控坐标方向 |
-| 包 | appid、version、启动 page、安装目录、私有数据目录、日志目录 |
-| JSAPI | 高层 `$falcon.jsapi.*`、原生 module、方法签名和返回形态 |
-| 输入法 | 有道输入法 appid/version、`global.startTextEdit`、textarea 路径 |
-| 媒体 | GStreamer 版本、source/demux/parser/decoder/sink、DRM driver/connector/plane/zpos |
-| 构建 | Node/aiot-cli、交叉工具链、sysroot、目标依赖 `.so` |
-
-## 只读探测
-
-先确认设备：
+先 `adb devices -l`，多设备指定 serial。只读操作也保持有界；命令不存在作为记录，不通过安装系统工具或重启解决。
 
 ```sh
-adb devices -l
-adb shell uname -a
 adb shell uname -m
-adb shell getconf LONG_BIT
-adb shell "cat /etc/os-release 2>/dev/null || true"
-adb shell "ldd --version 2>&1 | head -n 2"
-adb shell "cat /proc/cpuinfo | head -n 40"
-```
-
-`ldd --version` 不存在或输出特殊时，拉取一个目标 ELF 到开发机，用 `file`/`readelf` 检查；不要凭目录名猜 libc：
-
-```sh
-adb shell "command -v miniapp_cli; command -v gst-launch-1.0"
-adb pull <known-target-elf> ./probe.elf
-file ./probe.elf
-readelf -h ./probe.elf
-readelf -l ./probe.elf
-readelf -d ./probe.elf
-```
-
-查 Falcon 配置和包路径。不同固件路径不同，先检查已知位置，再窄范围查找；路径不存在时记录为未发现，不要据此臆测版本：
-
-```sh
+adb shell uname -r
+adb shell "cat /etc/os-release 2>/dev/null"
+adb shell "head -n 40 /proc/cpuinfo"
+adb shell "command -v miniapp_cli; command -v gst-inspect-1.0"
+adb shell "miniapp_cli --help 2>&1"
 adb shell "test -f /etc/miniapp/resources/cfg.json && cat /etc/miniapp/resources/cfg.json"
-adb shell "test -f /etc/miniapp/resources/local_packages.json && cat /etc/miniapp/resources/local_packages.json"
-adb shell "find /userdisk /userdata /data/miniapp -maxdepth 7 -name manifest.json 2>/dev/null | head -n 40"
-adb shell "miniapp_cli --help 2>&1 || miniapp_cli help 2>&1"
+adb shell "test -f /proc/device-tree/compatible && cat /proc/device-tree/compatible"
 ```
 
-在测试 app 的 `App.onLaunch` 中记录一次 `$falcon.env`，只保留非敏感字段，不要持续打印或上传完整环境对象：
+配置路径因固件而异，先查已知路径，再限定目录查找。不要递归扫描整个 `/sys`、倾倒全环境或把完整设备日志写进公开文档。输出只提取屏幕/版本/能力，去掉设备身份与凭据。
 
-```js
-console.log('[device-profile] env=' + JSON.stringify($falcon.env))
-```
+`uname` 不证明用户态 ABI。拉取一个已知系统 ELF 到开发机，用 `file`、`readelf -h/-l/-d` 检查 class、machine、loader 与 DT_NEEDED；共享库本身可能没有 PT_INTERP，loader 从系统可执行文件读取。再核对 libc/GLIBCXX 和所需符号版本。不要假设 Linux 设备有 Android `getprop` 或 GNU `ldd`。
 
-查系统输入法（名称和日志路径随固件变化）：
+## 屏幕与输入
 
-```sh
-adb shell "find /userdisk /userdata /data/miniapp -maxdepth 8 -name manifest.json 2>/dev/null | xargs grep -l '有道输入法\|IM_PANEL' 2>/dev/null"
-adb shell "grep -hE 'youdao-im|requestIMAppShow|textEditFinished|startTextEdit' /userdata/applog/DictPen_*.log 2>/dev/null | tail -n 120"
-```
+分别记录：
 
-查媒体和 DRM；命令不存在本身也是画像结果：
+- 应用逻辑宽高及 viewport 单位。
+- Falcon 原生可见区域、screen/video direction 与 offset。
+- 物理面板/DRM mode，以及可见区域在面板的位置。
+- framebuffer 格式、stride、buffer 数。
+- 页面自身是否旋转；触摸事件 `pageX/pageY`、`screenX/screenY` 的坐标系。
+- 显示后端：direct-drm、wayland、framebuffer、falcon-rgb565 或 unknown。
 
-```sh
-adb shell "gst-launch-1.0 --version 2>/dev/null"
-adb shell "gst-inspect-1.0 souphttpsrc filesrc tsdemux qtdemux h264parse mppvideodec kmssink 2>/dev/null"
-adb shell "ls -l /dev/dri 2>/dev/null; ls -l /sys/class/drm 2>/dev/null"
-adb shell "modetest -M rockchip 2>/dev/null || modetest 2>/dev/null"
-```
+用独立页面显示点击点和原始坐标，测四角、中心、滑动。固件配置的 touch offset 不能直接当显示 offset，stride 不等于可见宽度。
 
-不要只从 `modetest` 的 plane 编号推断可用性；同时记录 format、possible crtcs、zpos、alpha/blend 和实际点亮结果。
+## 系统能力
 
-## 输入法兼容记录
+分别试 `global.startTextEdit` 与 `<textarea :softInputEnable="true">`：能否打开、UUID、确认/取消返回形态、close、页面 hide/show。记录 API 缺失、参数不支持与调用失败，不能混为“没有输入法”。
 
-为每个固件分别验证两条路径：
+媒体任务才查询 GStreamer 元素、DRM 和音频设备。例如分别运行 `gst-inspect-1.0 mppvideodec`、`gst-inspect-1.0 kmssink`，查看 rotation 属性及版本；检查 `/dev/dri` 和有界 DRM sysfs。`modetest` 不存在时使用应用只读探针，不猜 plane。
 
-1. `global.startTextEdit` 是否返回非空 UUID、显示 IM_PANEL、回传 confirm/cancel、允许 close。
-2. `<textarea :softInputEnable="true">` 是否只 focus，还是确实显示键盘并产生 input/confirm/blur。
+## 保存结果
 
-历史设备上的输入法结论只能作线索；升级固件、替换输入法或更换型号后必须重新验证。
-
-## Profile 模板
-
-在项目中保存类似记录；不要写入密码、token 或设备私密标识：
-
-```yaml
-profile_id: youdao-<model>-<firmware>
-model: ""
-firmware: ""
-runtime:
-  falcon: ""
-  vue: ""
-  quickjs: ""
-abi:
-  machine: ""
-  bits: 0
-  libc: ""
-  toolchain: ""
-screen:
-  physical: { width: 0, height: 0, direction: 0, xoffset: 0, yoffset: 0 }
-  design: { width: 0, height: 0 }
-input_method:
-  version: ""
-  global_text_edit: untested
-  textarea_soft_input: untested
-media:
-  gstreamer: ""
-  decoder: ""
-  kms_driver: ""
-  connector: ""
-  plane: null
-package:
-  appid: ""
-  start_page: index
-validation:
-  tested_at: ""
-  evidence: []
-```
-
-将 profile 作为构建和测试输入，而不是散落在 Vue/C++ 中的魔法数字。
+复制 [画像模板](../templates/profiles/device-profile.yaml)。将已观察值与未知值、构建结果与真机结果分开，绑定固件、包哈希和日期。画像是应用设计输入，不是授权修改固件配置的脚本。新固件出现 ABI/后端变化时新增画像，不覆盖老设备的已验证行为。

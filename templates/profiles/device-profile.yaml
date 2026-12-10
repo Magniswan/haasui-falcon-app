@@ -1,0 +1,36 @@
+# Evidence record; not a runtime config. Adapt to the existing project schema.
+profile_id: youdao-model-firmware
+model: unknown
+firmware: unknown
+sku: unknown # product family only; never put a device serial here
+runtime: { falcon: unknown, quickjs: unknown, api: unknown }
+abi: { machine: unknown, bits: 0, libc: unknown, loader: unknown, toolchain: unknown }
+display:
+  backend: unknown # direct-drm / wayland / cvi-fb / falcon-rgb565
+  logical: { width: 0, height: 0 }
+  physical: { width: 0, height: 0 }
+  rotation: null
+  offsets: { x: 0, y: 0 }
+  page_rotation: null
+  touch_coordinate_space: unknown
+  pixel_format: unknown
+  stride: null
+  buffers: null
+  kms: { driver: unknown, connector: null, crtc: null, plane: null }
+input_method: { global_text_edit: untested, textarea_soft_input: untested }
+media: { decoder: unknown, audio_route: unknown, max_fps: null }
+package: { appid: unknown, version: unknown, start_page: index }
+validation:
+  source_sha: unknown
+  amr_sha256: unknown
+  tested_at: unknown
+  build: untested
+  install_and_start: untested
+  visible_video: untested
+  physical_touch: untested
+  ime_confirm_cancel: untested
+  audible_audio: untested
+  exit_reentry: untested
+  publication: untested
+  evidence: [] # sanitized relative paths
+  remaining: []

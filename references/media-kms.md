@@ -1,68 +1,50 @@
-# 有道词典笔媒体、MPP 与 KMS
+# 媒体、显示合成与音频
 
-硬件媒体能力是机型/固件属性。先探测元素与 plane，再选择管线；不要把某个项目的 `rotation`、plane-id 或 rectangle 当通用答案。
+普通 UI 应用不需要本章后端。涉及视频或原生渲染时，先确认目标 profile，不能把所有词典笔视为 KMS 双 plane 设备。
 
-## 分层模型
+## 先选后端
 
-最终画面可能由两个独立平面组成：
+| 后端 | 方法与边界 |
+| --- | --- |
+| 直连 DRM/KMS | Falcon UI 与视频 overlay 分层；查询当前 plane/CRTC/格式/层级，避免抢资源 |
+| Wayland | 复用 Falcon display/surface，建立兼容的子表面 presenter；受固件 Wayland/GStreamer ABI 约束 |
+| CVI framebuffer | 软件解码和 UI 合成；处理 stride、旋转、alpha、可见范围与双缓冲 |
+| Falcon RGB565 | 适配固件 draw/rotate ABI；保存并恢复 UI buffer，确认对象所有权 |
 
-1. Falcon UI plane：Vue 页面、控件、触控层和 `<hole>` 透明区域。
-2. KMS video plane：GStreamer 硬解后由 `kmssink` 输出。
+相同 RK SoC 不保证同后端。旧 GStreamer 可能没有 rotation 属性或较新的 Wayland helper；查询后选择兼容实现，不能直接调用未知符号。Wayland 上不要绕过 compositor 抢 DRM master。
 
-检查两个 plane 的 zpos、alpha/blend 和 possible crtcs。不要笼统假设“视频总在 UI 上/下”；以 `modetest` 与实机遮挡结果为准。
+## DRM 资源选择
 
-## 选择管线
+枚举 card、driver、connector、encoder、CRTC 和 universal planes。按 CRTC 索引位检查 possible_crtcs，不能把 CRTC ID 当 bit 序号。查询格式、plane type、占用、zpos、alpha、blend、rotation 和 mode 范围。
 
-按输入协议选择 source 和 demux：
+视频需要 NV12 时只选支持该格式的空闲 overlay；RGB 应用 underlay 另选对应格式，二者不能互相套策略。若设计为视频在 UI 下方，要求层级明确低于 UI、alpha 不透明、rotation 与提交方式一致。多显示、未知顺序、同优先级歧义、超出 mode 的矩形应报错，不猜 plane 75 等历史编号。
 
-```text
-HTTP(S) MPEG-TS: souphttpsrc ! queue ! tsdemux ! h264parse ! <decoder> ! kmssink
-本地 MPEG-TS:    filesrc ! tsdemux ! h264parse ! <decoder> ! kmssink
-HTTP(S) MP4:     souphttpsrc ! qtdemux ! h264parse ! <decoder> ! kmssink
-本地 MP4:        filesrc ! qtdemux ! h264parse ! <decoder> ! kmssink
-```
+查询不应改 mode/plane 属性；若业务确需修改，必须保存原值并设计恢复。每次新启动重新确认可用资源，已有 prepared 实例复用时不要把自己持有的 plane 视为冲突。
 
-用 `gst-inspect-1.0` 确认 `<decoder>` 及其 rotation/fast-mode 属性。MPP 驱动在不同固件上的属性和值可能不同；先跑短样本，再写 native 默认。
+## 管线与解码
 
-`kmssink` 参数来自 profile：driver、connector/crtc、plane-id、sync、aspect ratio、render rectangle。每次更改都保留完整 gst 日志。
+根据真实协议和容器选择 source/demux/parser/decoder/sink，先短样本再串完整业务。例如本地 MP4 可为 `filesrc ! qtdemux ! h264parse ! <decoder> ! <sink>`；元素、参数和值须用目标 `gst-inspect-1.0` 验证。
 
-## 坐标契约
+无 RTP depayloader 不等于 raw access-unit 路径不可用，反之亦然。区分收包、重组、关键帧、解码、提交和实际呈现，分别计数。先到 hardware-ready 不证明有画面；第一帧之后也要测暂停、重连和第二次进入。
 
-至少定义三组坐标：
+长流水线用 generation、取消和有界队列，防止旧回调复活。错误区分网络、解码器、sink、资源占用和正常 EOS，保留有界脱敏日志，不记录 URL 凭据。
 
-- Falcon logical：`setViewPort` 下的 UI/触控坐标。
-- 物理屏幕：DRM mode 的宽高、direction、offset。
-- KMS 输出：rotation 后的 render rectangle。
+## 矩形与 UI
 
-不要只用一个比例做所有转换。把转换写成纯函数，并用四角、中心、边界外值测试。UI `<hole>`、触控层和 video rectangle 改动必须在同一变更中评审。
+`hole` 的 logical 矩形、触控 viewport 与视频矩形通过同一契约映射。旋转、offset、侧栏扣除、独立宽高缩放和奇数色度对齐同时考虑；遮挡向外取整保护 UI 边缘。
 
-## `<hole>`
+hole 只在需要时互斥渲染；抽屉、弹层、半透明与前后台真机验证。软件 framebuffer 合成与独立硬件 overlay 不具相同透明能力，新增几何参数不等于新增 compositor。
 
-- 每个时刻只渲染业务需要的 hole；多个状态可用互斥 `v-if`。
-- hole 的 logical 矩形要与 video physical 矩形经过坐标变换后对应。
-- hole 外 UI 是否覆盖视频取决于 plane 顺序和透明合成；真机验证抽屉、弹层和半透明区域。
-- 模拟器不提供 KMS 证据。
+软件合成缓存 UI 行或 alpha 摘要时，要包含当前视频映射同步状态；首次、实际 UI 改变、两个 buffer、pause/resume 和 fallback 都刷新。停止后恢复所有页面，不只恢复当前前台 buffer。
 
-## Native 进程生命周期
+## 音频
 
-优先通过参数数组执行进程，不拼接 shell 字符串。对 URL/路径做长度、scheme、控制字符和目录边界校验。
+区分系统路由、PulseAudio、ALSA/TinyALSA 和蓝牙。设备连接、sink 存在、PCM 计数推进、实际听见声音、听音质量是五种证据，不能互相替代。
 
-进程管理至少提供：
+音视频队列有界；暂停/静音时明确清旧 PCM，防止恢复或路由切换播放积压尾音。测试扬声器、静音、耳机切换、蓝牙断开、输入法返回、后台/休眠恢复。应用静音与系统音量边界明确，不能用全局改音量掩盖应用状态错误。
 
-- `start(config)`：先停止旧实例或明确拒绝并发；返回 PID/status。
-- `stop()`：幂等；先正常终止，超时后强制终止。
-- `getStatus()`：state、PID、last exit code。
-- `error/exit/state` 事件。
-- 独立日志文件，stderr 与 stdout 可关联。
-- wait/reap，避免 zombie 和残留解码进程。
+## 停止与验收
 
-Vue 页面为每次连接维护 generation。native exit 属于预期 stop 时不触发重连；意外 exit 才进入有限退避。进入后台、页面卸载、会话替换和应用退出都走同一个 stop 路径。
+统一 stop：失效 generation → 停订阅/timer/输入 → 关闭流/音频 → 正常停止子进程 → 超时强杀 → wait/reap → 恢复 UI/释放 plane。重复调用与部分启动失败也必须安全。
 
-## 验证清单
-
-- source/demux 与真实容器一致；TLS/CA 策略明确。
-- parser/decoder/sink 属性都能在目标固件 `gst-inspect` 查到。
-- plane、rotation、rectangle 来自 profile，不来自示例。
-- 全屏、局部 hole、UI 覆盖、触控四角均正确。
-- 网络中断、服务端关闭、快速前后台、重复 start/stop 不留进程。
-- 日志不包含 token、配对码或一次性 URL 凭据。
+分别记录本地解码、可见画面、四角触控、声音、网络恢复和两次退出重进；截屏可能只含 UI plane，不能据此判视频黑屏或正常。

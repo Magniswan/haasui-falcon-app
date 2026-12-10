@@ -8,7 +8,7 @@ cd "$ROOT"
 
 : "${TARGET_PROFILE_ID:?Set TARGET_PROFILE_ID from the probed Youdao device profile}"
 : "${CROSS_TOOLCHAIN_PREFIX:?Set CROSS_TOOLCHAIN_PREFIX for that exact ABI/libc}"
-: "${TARGET_LIB_DIR:?Set TARGET_LIB_DIR, for example ui/libs/arm64-<sku>}"
+: "${TARGET_LIB_DIR:?Set TARGET_LIB_DIR, usually libs or ui/libs; profile subdirs require firmware evidence}"
 : "${PLUGIN_NAME:?Set PLUGIN_NAME without the libjsapi_ prefix}"
 
 UI_DIR="${UI_DIR:-.}"
@@ -31,8 +31,12 @@ cp "$SO" "$TARGET_LIB_DIR/"
 
 npm --prefix "$UI_DIR" run "$PACKAGE_SCRIPT"
 APPID="$(node -p "require('./$UI_DIR/package.json').appid")"
-AMR="$UI_DIR/$APPID.amr"
+VERSION="$(node -p "require('./$UI_DIR/package.json').version")"
+# Pinned aiot CLI names packages <appid>.<version_with_underscores>.amr.
+# Override AMR_PATH only when the selected packager documents another layout.
+AMR="${AMR_PATH:-$UI_DIR/$APPID.${VERSION//./_}.amr}"
 test -f "$AMR"
-cp "$AMR" "$DIST_DIR/$APPID.amr"
+cp "$AMR" "$DIST_DIR/$(basename "$AMR")"
+sha256sum "$DIST_DIR/$(basename "$AMR")"
 
-echo "Built profile=$TARGET_PROFILE_ID so=$SO amr=$DIST_DIR/$APPID.amr"
+echo "Built profile=$TARGET_PROFILE_ID so=$SO amr=$DIST_DIR/$(basename "$AMR")"

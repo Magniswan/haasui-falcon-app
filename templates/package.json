@@ -5,7 +5,7 @@
   "description": "NetEase Youdao Dictionary Pen Falcon mini-app template",
   "quickjs": { "version": "20200705", "bigNum": false },
   "simulator": { "path": "../haas_sim", "page": "" },
-  "single-js-bundle": false,
+  "single-js-bundle": true,
   "scripts": {
     "start": "aiot-cli preview",
     "build": "aiot-cli -p",
@@ -18,9 +18,5 @@
     "check": "aiot-cli check"
   },
   "keywords": ["youdao", "dictionary-pen", "falcon", "miniapp"],
-  "dependencies": {
-    "falcon-ui": "^1.0.3",
-    "js-base64": "^3.7.5",
-    "js-md5": "^0.7.3"
-  }
+  "dependencies": {}
 }

@@ -7,7 +7,7 @@
 //   1) JQFunctionTemplate::New(env, "<JS 类名>")
 //   2) InstanceTemplate()->setObjectCreator([...](){ return new JS<Module>(); })
 //   3) SetProtoMethod (JQFunctionInfo&)   / SetProtoMethodPromise (JQAsyncInfo&)
-//   4) 是 JQPublishObject 子类必调 InitTpl(tpl) 装 subscribe/unsubscribe
+//   4) 是 JQPublishObject 子类必调 InitTpl(tpl) 装 on/off
 //   5) CallConstructor() 拿单例 JSValue
 //   6) JSAPI.cpp 里 env->setModuleExport("<JS class>", ...); 返回它
 // ----------------------------------------------------------------------------
@@ -66,7 +66,7 @@ void JSMyModule::doWork(JQAsyncInfo &info)
 
 // ----------------------------------------------------------------------------
 // 异步 + 流式事件 publish（从 libcurl 回调里任意线程触发都安全）
-// JS: const token = MyModule.subscribe("stream", cb)? ... 实际直接 MyModule.on('stream', cb)
+// JS: const token = MyModule.on('stream', cb); MyModule.off(token)
 // ----------------------------------------------------------------------------
 void JSMyModule::doStream(JQAsyncInfo &info)
 {
