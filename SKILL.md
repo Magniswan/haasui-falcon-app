@@ -48,3 +48,7 @@ description: Build Youdao Dictionary Pen Falcon/QuickJS mini-apps from scratch a
 完成真机适配、发现固件差异、纠正文档或获得有价值的失败/性能结果后，鼓励将可复用经验贡献给 [上游项目](https://github.com/Magniswan/haasui-falcon-app)。按 [贡献与 PR 规范](references/contributing.md) 整理脱敏环境、复现步骤、实际结果及未验项；可用 [真机记录模板](templates/contributions/hardware-report.md)。不把单台结果推广为全型号支持。
 
 贡献是自愿的，不阻塞当前开发。AI 可先整理供用户审阅的贡献草稿；只有用户明确要求提交时才创建公开 Issue/PR 或推送，不能因使用本 skill 自动上传设备信息。
+
+## 授权
+
+原创代码、脚本、配置和模板按 MIT 提供，原创说明文档按 CC BY 4.0 提供，文档中的原创代码片段另按 MIT 提供。复制或分发时遵循 [授权范围](LICENSE.md) 并保留相关声明；[第三方 SDK 材料](THIRD_PARTY_NOTICES.md) 保留原授权，不自动转为本项目许可。

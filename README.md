@@ -50,3 +50,9 @@ python scripts/inspect_amr.py path/to/native-app.amr --arch aarch64
 欢迎将新机型/固件适配、失败案例、输入法或显示差异、性能测量和文档修正整理为 PR，让后续开发者少走弯路。只验证部分能力也可以贡献，请明确已测与未测范围。
 
 提交前阅读 [贡献说明](CONTRIBUTING.md)，按 [PR 规范](references/contributing.md) 提供可复现且脱敏的材料；[真机记录模板](templates/contributions/hardware-report.md) 可直接复制。纯文案贡献不要求额外真机测试。
+
+## 许可
+
+本项目原创代码、工具和代码模板采用 **MIT**；原创说明文档采用 **CC BY 4.0**，文档中的原创代码片段也可按 MIT 使用。这是按内容分区的授权，不是全项目任选其一。
+
+详见 [授权范围与署名示例](LICENSE.md)、[MIT 全文](LICENSES/MIT.txt)、[CC BY 4.0 全文](LICENSES/CC-BY-4.0.txt) 和 [第三方声明](THIRD_PARTY_NOTICES.md)。第三方 SDK 保留原版权/许可，部分文件的授权范围仍需向有权上游确认；本项目的新许可不覆盖该部分。
