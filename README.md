@@ -2,7 +2,7 @@
 
 面向从零开发者的有道词典笔 Falcon / Vue / QuickJS 应用开发 skill。包含自包含的开发方法、起步模板和离线工具，无需其他业务项目。
 
-适用于最小应用开发、RK/CVI/RV1106 三端共建、多机型适配，以及输入法、native、显示媒体和性能问题排查。SDK、构建器、QuickJS 编译器与交叉工具链需按目标固件自行准备；随附 SDK 示例不代表所有固件 ABI。
+适用于最小应用开发、RK/CVI/RV1106 三端共建、多机型适配，以及输入法、native、显示媒体和性能问题排查。已附 8 个机型的历史实测配置与可运行兼容代码，可先离线开发，缺失或冲突的部分再针对性探测。SDK、构建器、QuickJS 编译器与交叉工具链需按目标固件自行准备；随附 SDK 示例不代表所有固件 ABI。
 
 ## 安装和使用
 
@@ -31,6 +31,7 @@ npx -y skills add Magniswan/haasui-falcon-app --skill haasui-falcon-app --agent 
 | 内容 | 文档 |
 | --- | --- |
 | 环境准备、最小页面、首次安装 | [从零起步](references/getting-started.md) |
+| 8 个已知机型、配置复用与现成兼容代码 | [兼容套件](references/compatibility-kit.md) |
 | Vue、系统键盘、存储、网络和生命周期 | [Falcon runtime](references/falcon-runtime.md) |
 | 共用源码、目标配置、能力裁剪、防串包 | [三端共建](references/multi-target-build.md) |
 | 只读探测和设备画像 | [设备 profiling](references/device-profiling.md) |
@@ -41,21 +42,30 @@ npx -y skills add Magniswan/haasui-falcon-app --skill haasui-falcon-app --agent 
 | 黑屏、输入返回、触控偏移和重连 | [排障](references/troubleshooting.md) |
 | 低资源优化、测量和回收 | [性能诊断](references/performance-diagnostics.md) |
 
-`templates/` 包含最小 App/BasePage/Vue 页面、mock、C++17 JSAPI 示例、显式目标构建脚本和 profile 验收记录。按需复制，安装前替换占位 AppID、设备参数和工具链；纯 JS UI 无需加入 native 示例。
+`templates/` 包含最小 App/BasePage/Vue 页面、mock、C++17 JSAPI 示例、显式目标构建脚本和 profile 验收记录。`templates/src/compat/` 提供 X6 Pro、P5、Space One、Space X、X5、S7P、A6 Pro、A7-2 的配置，以及 viewport、旋转、触控和矩形转换。纯 JS UI 无需加入 native 示例；在 `device-settings.js` 选择目标即可开始构建。
+
+例如无需先做真机探测，在 `src/device-settings.js` 选择：
+
+```js
+export const DEVICE_SETTINGS = { model: 'X5' };
+```
+
+之后可按 [兼容套件说明](references/compatibility-kit.md) 接入已有运行时配置，自动覆盖参考布局；未知字段不影响已知的 UI 能力，只有用到对应底层能力时再补齐。
 
 ## 离线检查
 
-工具只依赖 Python 标准库：
+AMR 检查工具只依赖 Python 标准库；兼容代码测试需要 Node 18+，无需连接设备：
 
 ```sh
 python scripts/test_inspect_amr.py
 python scripts/inspect_amr.py path/to/app.amr --appid YOUR_APPID --version 1.0.0
 python scripts/inspect_amr.py path/to/native-app.amr --arch aarch64
+node --test scripts/test_compat.cjs
 ```
 
 检查器验证 ZIP 路径、manifest 内容证书、文件大小/MD5、ELF class/machine，并输出整包 SHA-256。它不验证发布签名、执行字节码或证明 libc/动态符号和真机兼容。
 
-本次更新通过 skill 结构、文档链接、8 项工具测试及最小 UI 的本机生产构建。设备几何与固件案例用于解释方法，不是默认参数；安装、可见画面、物理触控、听音和退出重进仍需按目标设备分别验证。
+兼容套件包含离线行为测试，并已使用 X5、Space X 预设完成最小 UI 的本机生产打包与 AMR 检查。机型记录可直接作为参考配置，运行时实际配置优先；已有真机证据按固件和能力范围复用，仅对新目标、改动路径或冲突补充验收。
 
 ## 贡献真机经验
 

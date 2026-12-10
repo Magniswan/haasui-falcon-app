@@ -1,7 +1,6 @@
 import { BasePage } from './base-page.js';
-
-// Replace this from the probed target profile before running on a device.
-const DESIGN_WIDTH = 0;
+import { DEVICE_SETTINGS } from './device-settings.js';
+import { resolveCompatibility } from './compat/device-profile.js';
 
 class App extends $falcon.App {
   constructor() {
@@ -10,8 +9,10 @@ class App extends $falcon.App {
 
   onLaunch(options) {
     super.onLaunch(options);
-    if (!DESIGN_WIDTH) throw new Error('Set DESIGN_WIDTH from the target Youdao device profile');
-    this.setViewPort(DESIGN_WIDTH);
+    const compatibility = resolveCompatibility(DEVICE_SETTINGS);
+    globalThis.$deviceProfile = compatibility.profile;
+    this.setViewPort(compatibility.profile.viewPortWidth);
+    if (compatibility.warnings.length) console.log('[compat] ' + compatibility.warnings.join(','));
     $falcon.useDefaultBasePageClass(BasePage);
   }
 

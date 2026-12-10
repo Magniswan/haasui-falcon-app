@@ -1,5 +1,6 @@
 <template>
-  <div class="page">
+  <div :style="rootStyle">
+  <div class="page" :style="contentStyle">
     <text class="title">{{ msg }}</text>
     <!-- 图片资源放 assets/，引用：
          :src="require('../../assets/img/logo.png?base64')"  // 内联 base64 快
@@ -14,14 +15,20 @@
       <text class="value">{{ mem }}</text>
     </div>
   </div>
+  </div>
 </template>
 
 <script>
+import { pageStyles } from '../../compat/device-profile.js';
+
 export default {
   name: "PageIndex",
   props: [],
   data() {
+    const styles = pageStyles(globalThis.$deviceProfile);
     return {
+      rootStyle: styles.root,
+      contentStyle: styles.content,
       msg: "hello falcon",
       open: false,
       mem: "—",

@@ -2,7 +2,7 @@
 
 ## 准备什么
 
-准备可连接的开发设备、ADB、目标 Falcon SDK/示例、与 SDK 兼容的 `aiot-vue-cli` 和 QuickJS 编译器。纯 JS UI 不需要交叉编译器；只有自定义 native 才需目标工具链/sysroot。固件、SDK 和交叉依赖需要自行取得，本 skill 不包含完整构建环境。
+先准备目标 Falcon SDK/示例、与 SDK 兼容的 `aiot-vue-cli` 和 QuickJS 编译器。已知型号可直接使用 [兼容套件](compatibility-kit.md) 开始离线开发；ADB 和可连接设备在安装、未知能力确认或硬件验收时再使用。纯 JS UI 不需要交叉编译器；只有自定义 native 才需目标工具链/sysroot。固件、SDK 和交叉依赖需要自行取得，本 skill 不包含完整构建环境。
 
 为旧构建器选择经过验证的 Node 版本，并在项目 `.nvmrc` 或构建说明固定；Node 16/18 是旧工具链常见基线，不代表所有构建器都只能用这两个版本。先执行 `node --version`、`npm --version` 和构建器帮助，记录环境，不自动选择系统里第一套工具链。
 
@@ -26,7 +26,7 @@ my-app/
 
 1. 将 `name`、AppID、版本改成自己的值。模板 AppID 是占位符，安装前确认未占用，不覆盖系统应用。
 2. 根据 SDK 的安装方式安装/锁定构建器与运行时依赖；若提供本地工具包，使用其安装包，不猜测下载地址。首次安装生成 lockfile，以后使用 `npm ci`。
-3. 读 [设备画像](device-profiling.md)，记录逻辑可见尺寸、方向和偏移。将 `app.js` 中的设计宽度替换为该设备确认的值；扩展多型号时改为读取 profile 的统一入口。
+3. 在 `src/device-settings.js` 选择已知型号，例如 `model: 'X5'`，或填写明确的 profileId。App 已调用兼容解析器，页面也带旋转容器，无需先手填设计宽度。已有固件配置时传入 `configuration`，或接入自己的同步 `readConfiguration` adapter；运行时值优先。见 [具体接入示例](compatibility-kit.md)。
 4. 检查 `app.json` 的 `index` 映射指向 `pages/index/index.js`；Page 继承 BasePage 并挂载 Vue 根组件。
 5. 按构建器帮助运行构建。随附脚本约定 `npm run build:dev` 为调试、`npm run build:prod` 为 QuickJS 生产 AMR；CLI 参数仍须与实际工具版本核对。
 
@@ -51,6 +51,6 @@ adb shell miniapp_cli start <自己的AppID> index
 
 先实现 `deviceProfile`、`storage`、`request`、`input` 等 service，把固件 API 和返回包装收口。页面消费稳定接口，不知道底层采用何种存储/输入法。
 
-添加一个能力时，先做最小 probe：输入法确认/取消；专用 key 存储往返并恢复；固定公开 URL 请求。probe 用独立 AppID 或独立页面，避免修改用户数据、提交真实业务请求。native 状态查询成功只证明接口可调用，不证明摄像头、视频或声音可用。
+添加已覆盖能力时先复用兼容状态机、mock 和已有固件记录。新增或不确定的能力再做最小 probe：输入法确认/取消、专用 key 存储往返并恢复、固定公开 URL 请求。probe 用独立 AppID 或独立页面，避免修改用户数据、提交真实业务请求。native 状态查询成功只证明接口可调用，不证明摄像头、视频或声音可用。
 
 随后按 [三端共建](multi-target-build.md) 组织目标配置；不要从第一天复制三套完整页面。模拟器用于 UI/mock，真机验证宿主 API、库加载、触控与媒体。

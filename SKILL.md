@@ -1,18 +1,18 @@
 ---
 name: haasui-falcon-app
-description: Build Youdao Dictionary Pen Falcon/QuickJS mini-apps from scratch and adapt them across firmware and device models. Covers Vue UI, system IME, storage/network adapters, shared RK/CVI/RV1106 builds, native JSAPI, display/media backends, AMR inspection, installation, and hardware troubleshooting. Includes standalone starter templates and tools.
+description: Build Youdao Dictionary Pen Falcon/QuickJS mini-apps using reusable device profiles and compatibility helpers, then adapt uncovered firmware differences. Covers Vue UI, system IME, storage/network, shared RK/CVI/RV1106 builds, native JSAPI, display/media, AMR packaging, and targeted hardware troubleshooting. Includes offline starter templates and tests.
 ---
 
 # 有道词典笔 Falcon 应用开发
 
-用本 skill 从零建立应用，或维护已有 Falcon/Vue/QuickJS 应用。所需流程、模板和检查工具均随 skill 提供，无需其他业务项目。设备参数必须来自目标固件；型号案例用于说明差异，不能当默认配置。
+用本 skill 从零建立应用，或维护已有 Falcon/Vue/QuickJS 应用。所需流程、已知机型配置、兼容代码和检查工具均随 skill 提供，无需其他业务项目。优先复用已有配置与证据，再由可用的运行时配置覆盖；只为未知、冲突或本次新增的能力补充验证，不要求开发者每次重新连接真机做全套探测。
 
 ## 开发路径
 
-1. **先跑最小应用**：读 [从零起步](references/getting-started.md)，准备 SDK/构建器，建立 AppID、入口和设备 profile，先完成一页显示、点击及退出。
-2. **再加业务能力**：读 [运行时与系统 API](references/falcon-runtime.md)，统一存储、网络、输入法和生命周期接口；先验证固件 API 再实现页面。
+1. **先复用兼容套件**：读 [已知配置与兼容代码](references/compatibility-kit.md)，按型号/profile 选择随附配置，即使未接设备也可开始布局、编码和构建；已有固件配置时直接交给解析器。
+2. **先跑页面再加能力**：按 [从零起步](references/getting-started.md) 设置 AppID/入口，复用 [运行时与系统 API](references/falcon-runtime.md) 的接口与状态机；仅对未知或修改过的固件 API 做针对性检查。
 3. **覆盖多个平台**：读 [三端共建](references/multi-target-build.md)，共用业务源码，按目标隔离 ABI、native 依赖和能力资源。
-4. **接入新机型**：读 [设备画像](references/device-profiling.md) 和 [多机型适配](references/multi-model-adaptation.md)，确认屏幕、触控和后端，保留旧 profile 行为。
+4. **处理未覆盖差异**：现有配置不能覆盖或运行结果冲突时，再读 [设备画像](references/device-profiling.md) 和 [多机型适配](references/multi-model-adaptation.md)，只补充相关字段，保留旧 profile 行为。
 5. **按需增加 native/媒体**：分别读 [Native JSAPI](references/native-jsapi.md)、[媒体与显示](references/media-kms.md)。普通工具应用不必引入播放器、KMS 或自绘输入法。
 6. **检查并安装**：读 [打包与更新](references/packaging-updates.md)，检查最终 AMR，用目标固件 CLI 安装与显式页面启动。
 7. **定位故障和验证性能**：按症状查 [排障](references/troubleshooting.md) 与 [性能诊断](references/performance-diagnostics.md)。
@@ -31,15 +31,17 @@ description: Build Youdao Dictionary Pen Falcon/QuickJS mini-apps from scratch a
 ## 随附资源
 
 - `templates/src/`：最小 App、BasePage、单页和样式。先做纯 JS UI，再按需复制 native。
+- `templates/src/compat/`：8 个已观察机型的 profile、配置优先级、viewport/页面旋转、触控与视频矩形转换。`templates/src/device-settings.js` 选择目标或接入已有配置读取器；不依赖业务 JSAPI。
 - `templates/profiles/device-profile.yaml`：脱敏的设备与验收记录，不是可直接写入固件的配置。
 - `templates/jsapi/`：C++17 JSAPI 骨架及 SDK 示例；用目标固件匹配的 SDK 核对接口和依赖。
 - `templates/build.sh`、`templates/profiles/example.env`：显式工具链/目标构建示例。
 - `templates/ci/build_for_DEVICE.yml`：可选 CI 示例，使用前设置依赖锁、Node 和工具链来源。
 - `scripts/inspect_amr.py`：离线检查 AMR 路径、manifest 证书与 ELF 架构，输出 SHA-256；不代替加载、签名和真机验收。
+- `scripts/test_compat.cjs`：使用 Node 18+ 离线验证 profile、运行时覆盖、坐标和失败边界，不需要 ADB。
 
 ## 交付要求
 
-修改 AMR 同步版本来源；记录 AppID、版本、源码修订、目标 profile、包哈希及实际验收范围。至少做两次进入/退出，检查资源回收。凭据、设备私密标识、原始全日志、固件和构建产物不混入公开源码或 skill。
+修改 AMR 同步版本来源；记录 AppID、版本、源码修订、目标 profile、包哈希及实际验收范围。先运行相关离线检查，已有真机证据可沿用并注明来源/固件；本次修改资源或生命周期时，针对受影响路径检查两次进入/退出。缺设备不阻塞可完成的开发和构建，硬件未验项如实标注。凭据、设备私密标识、原始全日志、固件和构建产物不混入公开源码或 skill。
 
 维护 skill 时把经验写成“现象 → 边界/原因 → 实现方法 → 验证方法”，直接给出方法和示例。不要把外部项目路径、专有模块或历史发布记录当作学习者的前置条件。
 

@@ -1,5 +1,9 @@
 # 设备画像与有界探测
 
+先查 [兼容套件](compatibility-kit.md) 中的已知 profile 和本项目保存的配置，复用已知尺寸、方向、ABI 与兼容策略。以下命令是补缺工具，不是每次开发的前置清单；不要仅因没有接设备就停止编码、布局测试或交叉构建。
+
+仅在型号/固件未覆盖、运行时值与记录冲突、底层 ABI/媒体路径改变或正在定位硬件症状时，收集与问题有关的字段。已有同固件观察记录无需重新证明；普通 UI/业务修改不要求重查 DRM、音频或完整系统环境。
+
 记录商业型号、产品代号/SKU、固件、Falcon/QuickJS、CPU/ELF、libc/loader、屏幕、触控、输入法和可用媒体栈。SKU 和 ADB product 字串仅是标签，不能直接推导硬件兼容性。
 
 ## 最小探测
@@ -32,7 +36,7 @@ adb shell "test -f /proc/device-tree/compatible && cat /proc/device-tree/compati
 - 页面自身是否旋转；触摸事件 `pageX/pageY`、`screenX/screenY` 的坐标系。
 - 显示后端：direct-drm、wayland、framebuffer、falcon-rgb565 或 unknown。
 
-用独立页面显示点击点和原始坐标，测四角、中心、滑动。固件配置的 touch offset 不能直接当显示 offset，stride 不等于可见宽度。
+需要定位触控或新变换时，用独立页面显示点击点和原始坐标，测四角、中心、滑动；已有配置的常规开发可先用随附坐标测试。固件配置的 touch offset 不能直接当显示 offset，stride 不等于可见宽度。
 
 ## 系统能力
 
