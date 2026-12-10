@@ -42,3 +42,9 @@ description: Build Youdao Dictionary Pen Falcon/QuickJS mini-apps from scratch a
 修改 AMR 同步版本来源；记录 AppID、版本、源码修订、目标 profile、包哈希及实际验收范围。至少做两次进入/退出，检查资源回收。凭据、设备私密标识、原始全日志、固件和构建产物不混入公开源码或 skill。
 
 维护 skill 时把经验写成“现象 → 边界/原因 → 实现方法 → 验证方法”，直接给出方法和示例。不要把外部项目路径、专有模块或历史发布记录当作学习者的前置条件。
+
+## 回馈真机经验
+
+完成真机适配、发现固件差异、纠正文档或获得有价值的失败/性能结果后，鼓励将可复用经验贡献给 [上游项目](https://github.com/Magniswan/haasui-falcon-app)。按 [贡献与 PR 规范](references/contributing.md) 整理脱敏环境、复现步骤、实际结果及未验项；可用 [真机记录模板](templates/contributions/hardware-report.md)。不把单台结果推广为全型号支持。
+
+贡献是自愿的，不阻塞当前开发。AI 可先整理供用户审阅的贡献草稿；只有用户明确要求提交时才创建公开 Issue/PR 或推送，不能因使用本 skill 自动上传设备信息。

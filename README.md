@@ -44,3 +44,9 @@ python scripts/inspect_amr.py path/to/native-app.amr --arch aarch64
 检查器验证 ZIP 路径、manifest 内容证书、文件大小/MD5、ELF class/machine，并输出整包 SHA-256。它不验证发布签名、执行字节码或证明 libc/动态符号和真机兼容。
 
 本次更新通过 skill 结构、文档链接、8 项工具测试及最小 UI 的本机生产构建。设备几何与固件案例用于解释方法，不是默认参数；安装、可见画面、物理触控、听音和退出重进仍需按目标设备分别验证。
+
+## 贡献真机经验
+
+欢迎将新机型/固件适配、失败案例、输入法或显示差异、性能测量和文档修正整理为 PR，让后续开发者少走弯路。只验证部分能力也可以贡献，请明确已测与未测范围。
+
+提交前阅读 [贡献说明](CONTRIBUTING.md)，按 [PR 规范](references/contributing.md) 提供可复现且脱敏的材料；[真机记录模板](templates/contributions/hardware-report.md) 可直接复制。纯文案贡献不要求额外真机测试。
