@@ -1,6 +1,6 @@
 # 媒体、显示合成与音频
 
-普通 UI 应用不需要本章后端。涉及视频或原生渲染时，先确认目标 profile，不能把所有词典笔视为 KMS 双 plane 设备。
+普通 UI 应用不需要本章后端。涉及视频或原生媒体输出时，先确认目标 profile，不能把所有词典笔视为 KMS 双 plane 设备。
 
 ## 先选后端
 
@@ -17,7 +17,7 @@
 
 枚举 card、driver、connector、encoder、CRTC 和 universal planes。按 CRTC 索引位检查 possible_crtcs，不能把 CRTC ID 当 bit 序号。查询格式、plane type、占用、zpos、alpha、blend、rotation 和 mode 范围。
 
-视频需要 NV12 时只选支持该格式的空闲 overlay；RGB 应用 underlay 另选对应格式，二者不能互相套策略。若设计为视频在 UI 下方，要求层级明确低于 UI、alpha 不透明、rotation 与提交方式一致。多显示、未知顺序、同优先级歧义、超出 mode 的矩形应报错，不猜 plane 75 等历史编号。
+视频需要 NV12 时只选支持该格式的空闲 overlay。若设计为视频在 Falcon UI 下方，要求层级明确低于 UI、alpha 不透明、rotation 与提交方式一致。多显示、未知顺序、同优先级歧义、超出 mode 的矩形应报错，不猜 plane 75 等历史编号。
 
 查询不应改 mode/plane 属性；若业务确需修改，必须保存原值并设计恢复。每次新启动重新确认可用资源，已有 prepared 实例复用时不要把自己持有的 plane 视为冲突。
 

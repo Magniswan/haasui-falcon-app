@@ -6,7 +6,19 @@
 
 ## 安装和使用
 
-下载 [分发 ZIP](dist/haasui-falcon-app.zip)，解压后将 `haasui-falcon-app` 文件夹放入所用 AI 编程工具的 skills 目录。Codex 可放在 `~/.agents/skills/`；其他工具按其 skill 安装方式处理。
+已安装 Node.js 和 npm 时，可使用 [Skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md#skills-add) 一条命令安装，按提示选择 AI 工具和安装范围：
+
+```sh
+npx skills add Magniswan/haasui-falcon-app
+```
+
+直接全局安装给 Codex、跳过安装提示：
+
+```sh
+npx -y skills add Magniswan/haasui-falcon-app --skill haasui-falcon-app --agent codex --global --yes
+```
+
+也可下载 [分发 ZIP](dist/haasui-falcon-app.zip)，解压后将 `haasui-falcon-app` 文件夹放入所用 AI 编程工具的 skills 目录。Codex 可放在 `~/.agents/skills/`；其他工具按其 skill 安装方式处理。
 
 也可将本项目克隆到 skills 目录下的 `haasui-falcon-app` 文件夹。入口为 [SKILL.md](SKILL.md)，在对话中使用 `$haasui-falcon-app`，例如：
 

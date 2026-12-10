@@ -29,9 +29,7 @@
 
 Wayland 设备使用 compositor 提供的 surface，不抢 DRM master。直连 DRM 查询 card/connector/CRTC/UI 层级、格式与空闲 plane，不固定编号。framebuffer/RGB565 处理 stride、buffer、UI 恢复，与独立 overlay 的能力不同。
 
-NV12 视频 plane 与 RGB 应用 underlay 的格式/缩放要求不同。一个视频 presenter 可用，不代表 Flutter/GTK renderer 可用；后者还需自己的 EGL/GBM/Wayland、engine/AOT 及依赖验证。
-
-已知启动错误码先查产生条件，区分板型白名单、真实 libc/内核依赖与 GPU 初始化失败。普通路径可以移除无依据机型限制，但专用内核模块与独占模式仍限定到经过验证的设备，不通过绕过 compositor 让未知设备启动。
+已知启动错误码先查产生条件，区分 Falcon 页面入口、JSAPI 模块加载、libc/依赖、API 参数与媒体后端失败。将诊断细化到具体阶段，不只按型号放行或拦截，也不把模块加载成功当成页面和媒体能力均已通过。
 
 ## 验收
 
